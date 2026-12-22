@@ -7,6 +7,7 @@ import ServerRepository from './repositories/ServerRepository.ts'
 import ZenithService from './services/ZenithService.ts'
 import type { DesktopEntrySchema } from './schemas/desktopEntry.ts'
 import type { ProfileSchema } from './schemas/profile.ts'
+import type { SettingsSchema } from './schemas/settings.ts'
 
 type DesktopEntryPlatform = DesktopEntryService & {
     make(payload?: MakePayload): Promise<DesktopEntrySchema>
@@ -27,6 +28,10 @@ export default interface Platform {
     profiles: ProfilePlatform
     nodes: NodeRepository
     releases: ReleaseRepository
+    settings: {
+        get(): Promise<SettingsSchema>
+        set(payload: Partial<SettingsSchema>): Promise<SettingsSchema>
+    }
     servers: ServerRepository
     zenith: ZenithService
 }

@@ -135,7 +135,7 @@ onMounted(() => Promise.all([loadNodes(), loadReleases()]))
                     :key="release.tagName"
                     @select="setFieldValue('zenith_path', release.path)"
                   >
-                    {{ release.tagName }}
+                    {{ release.name }}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>

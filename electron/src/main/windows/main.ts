@@ -1,5 +1,6 @@
 import { BrowserWindow } from 'electron';
 import path from 'node:path';
+import settings from '../facades/settings.ts';
 
 export function createMainWindow() {
     // Create the browser window.
@@ -10,6 +11,8 @@ export function createMainWindow() {
             preload: path.join(__dirname, 'preload.cjs'),
         },
     });
+
+    settings.applyToWindow(w);
 
     // and load the index.html of the app.
     if (MAIN_WINDOW_VITE_DEV_SERVER_URL) {

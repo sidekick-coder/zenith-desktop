@@ -2,20 +2,24 @@ import fs from "node:fs/promises";
 import fsSync from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import extractZip from "extract-zip";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import * as tar from "tar";
 import type { ReleaseSchema } from "core/schemas/release.ts";
 import BaseReleaseRepository from "core/repositories/ReleaseRepository.ts";
 
-const API_URL = "https://api.github.com/repos/sidekick-coder/zenith/releases";
+const API_URL = "https://api.github.com/repos/sidekick-coder/zenith";
+const RELEASE_BRANCH = "release";
+const execFileAsync = promisify(execFile);
 
-type GithubRelease = {
-    tag_name: string;
-    name: string | null;
-    published_at: string | null;
-    assets: Array<{
-        name: string;
-        browser_download_url: string;
-    }>;
+type GithubCommit = {
+    sha: string;
+    commit: {
+        message: string;
+        author: {
+            date: string | null;
+        } | null;
+    };
 };
 
 export default class ReleaseRepository extends BaseReleaseRepository {
@@ -28,7 +32,7 @@ export default class ReleaseRepository extends BaseReleaseRepository {
     }
 
     public async list(): Promise<ReleaseSchema[]> {
-        const response = await fetch(`${API_URL}?per_page=10`, {
+        const response = await fetch(`${API_URL}/commits?sha=${RELEASE_BRANCH}&per_page=10`, {
             headers: { Accept: "application/vnd.github+json" },
         });
 
@@ -36,9 +40,9 @@ export default class ReleaseRepository extends BaseReleaseRepository {
             throw new Error(`Unable to list Zenith releases: ${response.status} ${response.statusText}`);
         }
 
-        const releases = await response.json() as GithubRelease[];
+        const commits = await response.json() as GithubCommit[];
         const downloadedTags = new Set(await this.downloadedTags());
-        const remoteReleases = releases.map(release => this.normalize(release, downloadedTags));
+        const remoteReleases = commits.map(commit => this.normalize(commit, downloadedTags));
         const remoteTags = new Set(remoteReleases.map(release => release.tagName));
 
         for (const tagName of downloadedTags) {
@@ -67,62 +71,35 @@ export default class ReleaseRepository extends BaseReleaseRepository {
             return release;
         }
 
-        const assetName = this.serverAssetName();
-        const asset = release.assets.find(candidate => candidate.name === assetName);
-
-        if (!asset) {
-            throw new Error(`Release ${release.tagName} cannot be downloaded because it does not include ${assetName}`);
-        }
-
         const temporaryDirectory = await fs.mkdtemp(path.join(os.tmpdir(), "zenith-release-"));
-        const archivePath = path.join(temporaryDirectory, "release.zip");
+        const archivePath = path.join(temporaryDirectory, "release.tar.gz");
         const stagingPath = path.join(temporaryDirectory, "extract");
 
         await fs.mkdir(stagingPath);
 
         try {
-            const response = await fetch(asset.downloadUrl);
+            const response = await fetch(`${API_URL}/tarball/${encodeURIComponent(tagName)}`, {
+                headers: { Accept: "application/vnd.github+json" },
+            });
 
             if (!response.ok || !response.body) {
-                throw new Error(`Unable to download ${asset.downloadUrl}: ${response.status} ${response.statusText}`);
+                throw new Error(`Unable to download Zenith commit ${tagName}: ${response.status} ${response.statusText}`);
             }
 
-            const file = await fs.open(archivePath, "w");
+            await this.writeResponse(response, archivePath);
+            await tar.x({ cwd: stagingPath, file: archivePath, strip: 1 });
 
-            try {
-                const writer = file.createWriteStream();
-                await response.body.pipeTo(new WritableStream({
-                    write(chunk) {
-                        return new Promise<void>((resolve, reject) => {
-                            writer.write(Buffer.from(chunk), error => error ? reject(error) : resolve());
-                        });
-                    },
-                    close() {
-                        return new Promise<void>((resolve, reject) => {
-                            writer.end((error?: Error | null) => error ? reject(error) : resolve());
-                        });
-                    },
-                    abort(reason) {
-                        writer.destroy(reason instanceof Error ? reason : new Error(String(reason)));
-                    },
-                }));
-            } finally {
-                await file.close();
-            }
-
-            await extractZip(archivePath, { dir: stagingPath });
-
-            const extractedPath = await this.extractedPath(stagingPath);
             const destination = this.releasePath(tagName);
 
             await fs.rm(destination, { force: true, recursive: true });
-            await fs.cp(extractedPath, destination, { dereference: true, recursive: true });
+            await fs.cp(stagingPath, destination, { dereference: true, recursive: true });
+            await this.installDependencies(destination);
         } finally {
             await fs.rm(temporaryDirectory, { force: true, recursive: true });
         }
 
         if (!await this.isInstalled(tagName)) {
-            throw new Error(`Release ${tagName} was downloaded but does not contain zenith.js`);
+            throw new Error(`Release ${tagName} was downloaded but does not contain bin/server.js`);
         }
 
         return { ...release, downloaded: true };
@@ -140,7 +117,7 @@ export default class ReleaseRepository extends BaseReleaseRepository {
         try {
             const entries = await fs.readdir(this.directory, { withFileTypes: true });
             const tags = await Promise.all(entries
-                .filter(entry => entry.isDirectory())
+                .filter(entry => entry.isDirectory() && /^[0-9a-f]{40}$/i.test(entry.name))
                 .map(async entry => await this.isInstalled(entry.name) ? entry.name : null));
 
             return tags.filter((tag): tag is string => Boolean(tag));
@@ -155,31 +132,7 @@ export default class ReleaseRepository extends BaseReleaseRepository {
 
     private async isInstalled(tagName: string): Promise<boolean> {
         try {
-            await fs.access(path.join(this.releasePath(tagName), "zenith.js"));
-            return true;
-        } catch {
-            return false;
-        }
-    }
-
-    private async extractedPath(stagingPath: string): Promise<string> {
-        if (await this.fileExists(path.join(stagingPath, "zenith.js"))) {
-            return stagingPath;
-        }
-
-        const entries = await fs.readdir(stagingPath, { withFileTypes: true });
-        const directory = entries.find(entry => entry.isDirectory());
-
-        if (directory && await this.fileExists(path.join(stagingPath, directory.name, "zenith.js"))) {
-            return path.join(stagingPath, directory.name);
-        }
-
-        throw new Error("Downloaded Zenith release does not contain zenith.js");
-    }
-
-    private async fileExists(filename: string): Promise<boolean> {
-        try {
-            await fs.access(filename);
+            await fs.access(path.join(this.releasePath(tagName), "bin", "server.js"));
             return true;
         } catch {
             return false;
@@ -187,42 +140,56 @@ export default class ReleaseRepository extends BaseReleaseRepository {
     }
 
     private releasePath(tagName: string): string {
-        if (!tagName || tagName.includes("..") || path.basename(tagName) !== tagName) {
+        if (!/^[0-9a-f]{40}$/i.test(tagName)) {
             throw new Error(`Invalid Zenith release tag: ${tagName}`);
         }
 
         return path.join(this.directory, tagName);
     }
 
-    private normalize(release: GithubRelease, downloadedTags: Set<string>): ReleaseSchema {
+    private normalize(commit: GithubCommit, downloadedTags: Set<string>): ReleaseSchema {
         return {
-            tagName: release.tag_name,
-            name: release.name || release.tag_name,
-            publishedAt: release.published_at,
-            downloaded: downloadedTags.has(release.tag_name),
-            assets: release.assets.map(asset => ({
-                name: asset.name,
-                downloadUrl: asset.browser_download_url,
-            })),
+            tagName: commit.sha,
+            name: commit.commit.message.split("\n", 1)[0] || commit.sha,
+            publishedAt: commit.commit.author?.date ?? null,
+            downloaded: downloadedTags.has(commit.sha),
+            assets: [],
         };
     }
 
-    private serverAssetName(): string {
-        if (process.arch !== "x64") {
-            throw new Error(`Zenith server binaries are unavailable for ${process.platform}-${process.arch}`);
+    private async writeResponse(response: Response, filename: string): Promise<void> {
+        const file = await fs.open(filename, "w");
+
+        try {
+            const writer = file.createWriteStream();
+            await response.body!.pipeTo(new WritableStream({
+                write(chunk) {
+                    return new Promise<void>((resolve, reject) => {
+                        writer.write(Buffer.from(chunk), error => error ? reject(error) : resolve());
+                    });
+                },
+                close() {
+                    return new Promise<void>((resolve, reject) => {
+                        writer.end((error?: Error | null) => error ? reject(error) : resolve());
+                    });
+                },
+                abort(reason) {
+                    writer.destroy(reason instanceof Error ? reason : new Error(String(reason)));
+                },
+            }));
+        } finally {
+            await file.close();
         }
+    }
 
-        const platform: Record<string, string> = {
-            linux: "linux",
-            win32: "windows",
-        };
-        const name = platform[process.platform];
+    private async installDependencies(directory: string): Promise<void> {
+        const npm = process.platform === "win32" ? "npm.cmd" : "npm";
 
-        if (!name) {
-            throw new Error(`Zenith server binaries are unavailable for ${process.platform}`);
+        try {
+            await execFileAsync(npm, ["install", "--omit=dev"], { cwd: directory });
+        } catch (error) {
+            throw new Error(`Unable to install Zenith release dependencies: ${this.errorMessage(error)}`);
         }
-
-        return `zenith-${name}-x64.zip`;
     }
 
     private isFileNotFoundError(error: unknown): error is NodeJS.ErrnoException {

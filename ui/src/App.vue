@@ -3,6 +3,7 @@ import 'vue-sonner/style.css'
 import { Toaster } from '@/components/ui/sonner'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
 import { Command, Download, LayoutGrid, Monitor, Package, Server, Settings } from '@lucide/vue'
+import { onMounted } from 'vue'
 import {
   Sidebar,
   SidebarContent,
@@ -26,6 +27,11 @@ import {
 } from '@/components/ui/breadcrumb'
 
 const route = useRoute()
+
+onMounted(async () => {
+  const settings = await window.platform.settings.get()
+  document.documentElement.classList.toggle('dark', settings.darkMode)
+})
 
 const links = [
   {

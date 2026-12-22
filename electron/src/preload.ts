@@ -5,6 +5,7 @@
 import { contextBridge, ipcRenderer } from "electron";
 import type { DesktopEntrySchema } from "core/schemas/desktopEntry.ts";
 import type { ProfileSchema } from "core/schemas/profile.ts";
+import type { SettingsSchema } from "core/schemas/settings.ts";
 import type { MakePayload } from "core/services/DesktopEntryService.ts";
 
 contextBridge.exposeInMainWorld("platform", {
@@ -38,6 +39,10 @@ contextBridge.exposeInMainWorld("platform", {
         download: (tagName: string) => ipcRenderer.invoke("releases:download", tagName),
         remove: (tagName: string) => ipcRenderer.invoke("releases:remove", tagName),
         path: (tagName: string) => ipcRenderer.invoke("releases:path", tagName),
+    },
+    settings: {
+        get: () => ipcRenderer.invoke("settings:get"),
+        set: (payload: Partial<SettingsSchema>) => ipcRenderer.invoke("settings:set", payload),
     },
     servers: {
         findMany: (filter?: { id?: string; profile_id?: string }) => ipcRenderer.invoke("servers:findMany", filter),

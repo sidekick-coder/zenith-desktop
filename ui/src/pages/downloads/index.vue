@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { Download, Package, Trash2 } from '@lucide/vue'
+import { Download, Package, Trash2, RefreshCw } from '@lucide/vue'
 import type { ReleaseSchema } from 'core/schemas/release.ts'
 import { $try } from 'core/utils/try.ts'
 import PageHeader from '@/components/PageHeader.vue'
@@ -17,13 +17,17 @@ async function loadReleases() {
 
   const [error, response] = await $try(() => window.platform.releases.list())
 
-  loading.value = false
 
   if (error) {
+    loading.value = false
     console.error(error)
     toast.error(error instanceof Error ? error.message : 'Failed to load Zenith releases.')
     return
   }
+
+  await new Promise((resolve) => setTimeout(resolve, 500)) // Simulate loading delay
+
+  loading.value = false
 
   releases.value = response
 }
@@ -74,6 +78,16 @@ onMounted(loadReleases)
         <PageTitle>Zenith releases</PageTitle>
         <PageSubtitle>Download the Zenith server versions used by your profiles.</PageSubtitle>
       </div>
+
+      <Button
+        variant="outline"
+        :loading="loading"
+        @click="loadReleases"
+      >
+        <RefreshCw
+          :class="{ 'animate-spin': loading }"
+        />
+      </Button>
     </PageHeader>
 
     <div

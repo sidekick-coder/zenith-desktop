@@ -1,5 +1,6 @@
 import { ProfileSchema } from 'core/schemas/profile.js';
 import { BrowserWindow } from 'electron';
+import settings from '../facades/settings.ts';
 
 interface Entry {
     profile: ProfileSchema;
@@ -32,6 +33,8 @@ export function createProfileWindow(profile: ProfileSchema){
     const url = profile.env['ZENITH_APP_URL']
 
     w.loadURL(url);
+
+    settings.applyToWindow(w);
 
     entries.push({ profile, window: w });
 

@@ -42,8 +42,7 @@ export default class ServerService {
 
             const env: Record<string, string | undefined> = {}
             const args = [
-                path.join(this.profile.zenith_path, "zenith.js"),
-                "serve"
+                path.join(this.profile.zenith_path, "bin", "server.js"),
             ]
 
             Object.entries(process.env).forEach(([key, value]) => {
