@@ -5,7 +5,6 @@ import type { DesktopEntrySchema } from "core/schemas/desktopEntry.ts";
 import BaseDesktopEntryService, { type MakePayload } from "core/services/DesktopEntryService.ts";
 import DesktopEntryRepository from "../repositories/DesktopEntryRepository.ts";
 import profiles from "../facades/profiles.ts";
-import settings from "../facades/settings.ts";
 import { ProfileSchema } from "core/schemas/profile.js";
 
 export default class DesktopEntryService extends BaseDesktopEntryService {
@@ -16,15 +15,6 @@ export default class DesktopEntryService extends BaseDesktopEntryService {
 
         let executable = app.getPath("exe");
         let args = `open --profile ${this.quote(profile.id)}`;
-
-        if (profile.open_strategy === "browser") {
-            const browser = await settings.get('browser_bin', null);
-
-            console.log(`Using browser binary: ${browser}`);
-
-            executable = browser || executable;
-            args = `--app=${this.quote(profile.env.ZENITH_APP_URL)}`;
-        }
 
         return {
             id,

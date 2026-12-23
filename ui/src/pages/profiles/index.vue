@@ -37,7 +37,7 @@ async function load() {
   await Promise.all([loadProfiles(), loadServers()])
 }
 
-async function launch(id: string, openStrategy?: 'window' | 'browser') {
+async function launch(id: string, openStrategy?: 'window' | 'browser' | 'browser-app') {
   launchingIds.value.push(id)
 
   const profile = profiles.value.find(candidate => candidate.id === id)
@@ -66,6 +66,21 @@ async function startServer(id: string) {
   if (error) {
     console.error(error)
     toast.error(error instanceof Error ? error.message : 'Failed to start profile server.')
+    return
+  }
+
+  await load()
+}
+
+async function deleteProfile(id: string) {
+  if (!window.confirm('Delete this profile?')) {
+    return
+  }
+
+  const [error] = await $try(() => platform.profiles.deleteById(id))
+
+  if (error) {
+    toast.error(error instanceof Error ? error.message : 'Failed to delete profile.')
     return
   }
 
@@ -164,6 +179,15 @@ onMounted(load)
             <Play :size="16" />
           </zd-btn>
 
+          <zd-btn
+            variant="outline"
+            size="icon"
+            :aria-label="`Edit ${profile.name}`"
+            :to="`/profiles/${profile.id}`"
+          >
+            <Pencil :size="16" />
+          </zd-btn>
+
           <DropdownMenu>
             <DropdownMenuTrigger as-child>
               <zd-btn
@@ -187,26 +211,16 @@ onMounted(load)
                 <Globe :size="16" />
                 Open browser
               </DropdownMenuItem>
+              <DropdownMenuItem @select="launch(profile.id, 'browser-app')">
+                <Globe :size="16" />
+                Open browser app
+              </DropdownMenuItem>
+              <DropdownMenuItem @select="deleteProfile(profile.id)">
+                <Trash2 :size="15" />
+                Delete profile
+              </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-
-          <zd-btn
-            variant="outline"
-            size="icon"
-            :aria-label="`Edit ${profile.name}`"
-            :to="`/profiles/${profile.id}`"
-          >
-            <Pencil :size="16" />
-          </zd-btn>
-
-          <zd-btn-alert
-            variant="destructive"
-            size="icon"
-            :handle="() => platform.profiles.deleteById(profile.id)"
-            @success="load"
-          >
-            <Trash2 :size="15" />
-          </zd-btn-alert>
         </div>
       </div>
     </div>

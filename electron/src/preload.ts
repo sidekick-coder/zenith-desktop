@@ -51,7 +51,7 @@ contextBridge.exposeInMainWorld("platform", {
         findMany: (filter?: { id?: string; profile_id?: string }) => ipcRenderer.invoke("servers:findMany", filter),
     },
     zenith: {
-        launch: (id: string, options?: { openStrategy?: "window" | "browser" }) => ipcRenderer.invoke("zenith:launch", id, options),
+        launch: (id: string, options?: { openStrategy?: "window" | "browser" | "browser-app" }) => ipcRenderer.invoke("zenith:launch", id, options),
         startServer: (id: string) => ipcRenderer.invoke("zenith:startServer", id),
         kill: (id: string) => ipcRenderer.invoke("zenith:kill", id),
         list: () => ipcRenderer.invoke("zenith:list"),

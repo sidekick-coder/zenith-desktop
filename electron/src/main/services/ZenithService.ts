@@ -6,6 +6,8 @@ import { ServerSchema } from "core/schemas/server.ts";
 import { $try } from "core/utils/try.js";
 import servers from "../facades/servers.ts";
 import { shell } from "electron";
+import cp from "node:child_process";
+import settings from "../facades/settings.ts";
 
 export default class ZenithService extends BaseService {
     public async isKilled(server: ServerSchema) {
@@ -53,13 +55,27 @@ export default class ZenithService extends BaseService {
         return server;
     }
 
-    public async launch(profileId: string, options: { openStrategy?: "window" | "browser" } = {}) {
+    public async launch(profileId: string, options: { openStrategy?: "window" | "browser" | "browser-app" } = {}) {
         const profile = await profiles.findByIdOrFail(profileId);
 
         await this.startServer(profileId);
 
         if (options.openStrategy === "browser") {
             await shell.openExternal(profile.env.ZENITH_APP_URL);
+            return;
+        }
+
+        if (options.openStrategy === "browser-app") {
+            const browser = await settings.get("browser_bin", "");
+
+            if (!browser) {
+                throw new Error("Browser binary is not configured.");
+            }
+
+            cp.spawn(browser, [`--app=${profile.env.ZENITH_APP_URL}`], {
+                detached: true,
+                stdio: "ignore",
+            }).unref();
             return;
         }
 

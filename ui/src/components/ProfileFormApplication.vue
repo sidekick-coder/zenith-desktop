@@ -116,6 +116,7 @@ async function selectIcon() {
         :options="[
           { label: 'Window', value: 'window' },
           { label: 'Browser', value: 'browser' },
+          { label: 'Browser app', value: 'browser-app' },
         ]"
       />
     </CardContent>

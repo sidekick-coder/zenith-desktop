@@ -1,6 +1,7 @@
 import { defineCommand } from "citty";
 import profiles from "../facades/profiles.ts";
 import zenith from "../facades/zenith.ts";
+import { ProfileSchema } from "core/schemas/profile.js";
 
 export default defineCommand({
     meta: {
@@ -28,6 +29,8 @@ export default defineCommand({
 
         const profile = await profiles.findByIdOrFail(profileId);
 
-        await zenith.launch(profile.id);
+        await zenith.launch(profile.id, {
+            openStrategy: profile.open_strategy as ProfileSchema["open_strategy"],
+        });
     }
 })

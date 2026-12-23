@@ -16,7 +16,7 @@ function profileSchema() {
 
         node_path: v.optional(v.string()),
         zenith_path: v.optional(v.string()),
-        open_strategy: v.optional(v.string(), 'window'),
+        open_strategy: v.optional(v.picklist(['window', 'browser', 'browser-app']), 'window'),
 
         created_at: v.string(),
         updated_at: v.string(),

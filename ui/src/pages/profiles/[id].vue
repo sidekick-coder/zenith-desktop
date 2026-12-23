@@ -51,7 +51,7 @@ async function load() {
 
 }
 
-async function launch(openStrategy?: 'window' | 'browser') {
+async function launch(openStrategy?: 'window' | 'browser' | 'browser-app') {
   const strategy = openStrategy || profile.value?.open_strategy || 'window'
 
   launching.value = true
@@ -172,6 +172,10 @@ onMounted(load)
             <DropdownMenuItem @select="() => launch('browser')">
               <Globe :size="16" />
               Open browser
+            </DropdownMenuItem>
+            <DropdownMenuItem @select="() => launch('browser-app')">
+              <Globe :size="16" />
+              Open browser app
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
