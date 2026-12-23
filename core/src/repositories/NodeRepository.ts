@@ -5,7 +5,7 @@ export default class NodeRepository {
         throw new Error("Method not implemented.");
     }
 
-    public async download(_version: string): Promise<NodeSchema> {
+    public async find(_version: string): Promise<NodeSchema | null> {
         throw new Error("Method not implemented.");
     }
 
@@ -13,7 +13,4 @@ export default class NodeRepository {
         throw new Error("Method not implemented.");
     }
 
-    public async path(_version: string): Promise<string> {
-        throw new Error("Method not implemented.");
-    }
 }

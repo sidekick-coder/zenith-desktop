@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { Download, HardDrive, Trash2 } from '@lucide/vue'
+import { HardDrive, Trash2 } from '@lucide/vue'
 import type { NodeSchema } from 'core/schemas/node.ts'
 import { $try } from 'core/utils/try.ts'
 import PageHeader from '@/components/PageHeader.vue'
@@ -28,22 +28,6 @@ async function loadNodes() {
   nodes.value = response
 }
 
-async function download(version: string) {
-  activeVersion.value = version
-
-  const [error] = await $try(() => window.platform.nodes.download(version))
-
-  activeVersion.value = null
-
-  if (error) {
-    console.error(error)
-    toast.error(error instanceof Error ? error.message : `Failed to download Node.js ${version}.`)
-    return
-  }
-
-  await loadNodes()
-}
-
 async function remove(version: string) {
   activeVersion.value = version
 
@@ -58,10 +42,6 @@ async function remove(version: string) {
   }
 
   await loadNodes()
-}
-
-function releasedAt(node: NodeSchema) {
-  return node.releasedAt ? new Date(node.releasedAt).toLocaleDateString() : 'Local version'
 }
 
 onMounted(loadNodes)
@@ -87,7 +67,7 @@ onMounted(loadNodes)
       v-else-if="nodes.length === 0"
       class="rounded-xl border border-dashed py-20 text-center text-sm text-muted-foreground"
     >
-      No compatible Node.js versions found.
+      No installed Node.js versions found.
     </div>
 
     <div
@@ -103,40 +83,19 @@ onMounted(loadNodes)
           <HardDrive :size="19" />
         </div>
         <div class="min-w-0 flex-1">
-          <div class="flex items-center gap-2">
+          <div class="flex flex-col">
             <p class="text-sm font-semibold">
               {{ node.version }}
             </p>
             <span
-              v-if="node.lts"
-              class="rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary"
+              class="text-xs text-muted-foreground"
             >
-              LTS
-            </span>
-            <span
-              v-if="node.installed"
-              class="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground"
-            >
-              Installed
+              {{ node.folder_path }}
             </span>
           </div>
-          <p class="text-xs text-muted-foreground">
-            Released {{ releasedAt(node) }}
-          </p>
         </div>
 
-        <zd-btn
-          v-if="!node.installed"
-          variant="outline"
-          :loading="activeVersion === node.version"
-          :aria-label="`Download ${node.version}`"
-          @click="download(node.version)"
-        >
-          <Download :size="16" />
-          <span class="hidden sm:inline">Download</span>
-        </zd-btn>
         <zd-btn-alert
-          v-else
           variant="destructive"
           size="icon"
           title="Delete Node.js version"

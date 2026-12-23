@@ -1,6 +1,8 @@
 export interface NodeSchema {
     version: string
-    lts: boolean
     installed: boolean
-    releasedAt: string | null
+    folder_path: string
+    node_path: string
+    bin_path: string
+    npm_path: string
 }

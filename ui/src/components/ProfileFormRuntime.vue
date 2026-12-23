@@ -35,7 +35,7 @@ async function loadNodes() {
   const installed = response.filter(node => node.installed)
   nodes.value = await Promise.all(installed.map(async node => ({
     ...node,
-    path: await window.platform.nodes.path(node.version),
+    path: node.bin_path,
   })))
 }
 
