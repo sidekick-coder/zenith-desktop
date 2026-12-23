@@ -1,7 +1,15 @@
 import { ServerSchema } from "../schemas/server";
 
 export default class ZenithService {
-    public launch(profileId: string): Promise<void> {
+    public launch(profileId: string, _options?: { openStrategy?: "window" | "browser" }): Promise<void> {
+        const error = new Error("Method not implemented.");
+
+        Object.assign(error, { profileId });
+
+        throw error;
+    }
+
+    public startServer(profileId: string): Promise<ServerSchema> {
         const error = new Error("Method not implemented.");
 
         Object.assign(error, { profileId });

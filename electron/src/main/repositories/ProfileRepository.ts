@@ -32,6 +32,7 @@ export default class ProfileRepository extends BaseProfileRepository {
             const profile = JSON.parse(fs.readFileSync(filename, 'utf-8')) as ProfileSchema;
 
             profile.id = entry.name;
+            profile.open_strategy ||= 'window';
             profile.directory = path.join(this.directory, entry.name);
             const iconFilename = path.join(profile.directory, 'icon.png');
             profile.icon_path = fs.existsSync(iconFilename) ? iconFilename : null;
@@ -89,6 +90,7 @@ export default class ProfileRepository extends BaseProfileRepository {
             env: profile.env,
             node_path: profile.node_path,
             zenith_path: profile.zenith_path,
+            open_strategy: profile.open_strategy,
             created_at: profile.created_at,
             updated_at: profile.updated_at,
         }
@@ -111,6 +113,7 @@ export default class ProfileRepository extends BaseProfileRepository {
             env: payload.env || profile.env,
             node_path: payload.node_path || profile.node_path,
             zenith_path: payload.zenith_path || profile.zenith_path,
+            open_strategy: payload.open_strategy || profile.open_strategy,
             created_at: profile.created_at,
             updated_at: new Date().toISOString(),
         }

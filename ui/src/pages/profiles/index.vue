@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { AppWindow, FolderPlus, Play, Square, Pencil, Trash2 } from '@lucide/vue'
+import { AppWindow, FolderPlus, Play, Square, Pencil, Trash2, MoreHorizontal, Server, Globe } from '@lucide/vue'
 import ProfileCreateDialog from '@/components/ProfileCreateDialog.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import PageSubtitle from '@/components/PageSubtitle.vue'
@@ -9,6 +9,12 @@ import type { ProfileSchema } from 'core/schemas/profile.ts'
 import type { ServerSchema } from 'core/schemas/server.ts'
 import { $try } from 'core/utils/try.js'
 import { toast } from 'vue-sonner'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 
 const profiles = ref<ProfileSchema[]>([])
 const servers = ref<ServerSchema[]>([])
@@ -31,10 +37,12 @@ async function load() {
   await Promise.all([loadProfiles(), loadServers()])
 }
 
-async function launch(id: string) {
+async function launch(id: string, openStrategy?: 'window' | 'browser') {
   launchingIds.value.push(id)
 
-  const [error] = await $try(() => platform.zenith.launch(id))
+  const profile = profiles.value.find(candidate => candidate.id === id)
+  const strategy = openStrategy ?? profile?.open_strategy ?? 'window'
+  const [error] = await $try(() => platform.zenith.launch(id, { openStrategy: strategy }))
 
   if (error) {
     console.error(error)
@@ -44,6 +52,22 @@ async function launch(id: string) {
   }
 
   launchingIds.value = launchingIds.value.filter(launchingId => launchingId !== id)
+
+  await load()
+}
+
+async function startServer(id: string) {
+  launchingIds.value.push(id)
+
+  const [error] = await $try(() => platform.zenith.startServer(id))
+
+  launchingIds.value = launchingIds.value.filter(launchingId => launchingId !== id)
+
+  if (error) {
+    console.error(error)
+    toast.error(error instanceof Error ? error.message : 'Failed to start profile server.')
+    return
+  }
 
   await load()
 }
@@ -139,6 +163,32 @@ onMounted(load)
           >
             <Play :size="16" />
           </zd-btn>
+
+          <DropdownMenu>
+            <DropdownMenuTrigger as-child>
+              <zd-btn
+                variant="outline"
+                size="icon"
+                aria-label="More profile actions"
+              >
+                <MoreHorizontal :size="16" />
+              </zd-btn>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem @select="startServer(profile.id)">
+                <Server :size="16" />
+                Start server
+              </DropdownMenuItem>
+              <DropdownMenuItem @select="launch(profile.id, 'window')">
+                <AppWindow :size="16" />
+                Open window
+              </DropdownMenuItem>
+              <DropdownMenuItem @select="launch(profile.id, 'browser')">
+                <Globe :size="16" />
+                Open browser
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
 
           <zd-btn
             variant="outline"

@@ -5,6 +5,7 @@ import { closeProfileWindows, createProfileWindow } from "../windows/profile.ts"
 import { ServerSchema } from "core/schemas/server.ts";
 import { $try } from "core/utils/try.js";
 import servers from "../facades/servers.ts";
+import { shell } from "electron";
 
 export default class ZenithService extends BaseService {
     public async isKilled(server: ServerSchema) {
@@ -23,7 +24,7 @@ export default class ZenithService extends BaseService {
     }
 
 
-    public async launch(profileId: string) {
+    public async startServer(profileId: string) {
         const profile = await profiles.findByIdOrFail(profileId);
 
         let server = await servers.findOne({
@@ -33,8 +34,7 @@ export default class ZenithService extends BaseService {
         const isKilled = server ? await this.isKilled(server) : true;
 
         if (server && !isKilled) {
-            createProfileWindow(profile);
-            return;
+            return server;
         }
 
         const p = new ServerService(profile);
@@ -49,6 +49,19 @@ export default class ZenithService extends BaseService {
         };
 
         await servers.create(server);
+
+        return server;
+    }
+
+    public async launch(profileId: string, options: { openStrategy?: "window" | "browser" } = {}) {
+        const profile = await profiles.findByIdOrFail(profileId);
+
+        await this.startServer(profileId);
+
+        if (options.openStrategy === "browser") {
+            await shell.openExternal(profile.env.ZENITH_APP_URL);
+            return;
+        }
 
         createProfileWindow(profile);
     }
