@@ -5,11 +5,13 @@ import type { SettingsSchema } from 'core/schemas/settings.ts'
 import PageHeader from '@/components/PageHeader.vue'
 import PageSubtitle from '@/components/PageSubtitle.vue'
 import PageTitle from '@/components/PageTitle.vue'
+import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 
 const settings = ref<SettingsSchema>({
   showMenuBar: true,
   darkMode: false,
+  browser_bin: '',
 })
 
 function applyDarkMode(value: boolean) {
@@ -17,7 +19,7 @@ function applyDarkMode(value: boolean) {
 }
 
 async function loadSettings() {
-  settings.value = await window.platform.settings.get()
+  settings.value = await window.platform.settings.getAll()
   applyDarkMode(settings.value.darkMode)
 }
 
@@ -76,6 +78,23 @@ onMounted(loadSettings)
         <Switch
           v-model="settings.darkMode"
           aria-label="Enable dark mode"
+        />
+      </div>
+      <div class="rounded-xl border p-4">
+        <label
+          class="mb-2 block text-sm font-medium"
+          for="browser-bin"
+        >
+          Browser binary
+        </label>
+        <p class="mb-3 text-sm text-muted-foreground">
+          Executable used for browser profile shortcuts, such as <code>google-chrome</code>.
+        </p>
+        <Input
+          id="browser-bin"
+          v-model="settings.browser_bin"
+          placeholder="google-chrome"
+          aria-label="Browser binary"
         />
       </div>
     </div>

@@ -43,7 +43,8 @@ contextBridge.exposeInMainWorld("platform", {
         path: (tagName: string) => ipcRenderer.invoke("releases:path", tagName),
     },
     settings: {
-        get: () => ipcRenderer.invoke("settings:get"),
+        get: (key: string, defaultValue: any) => ipcRenderer.invoke("settings:get", key, defaultValue),
+        getAll: () => ipcRenderer.invoke("settings:getAll"),
         set: (payload: Partial<SettingsSchema>) => ipcRenderer.invoke("settings:set", payload),
     },
     servers: {

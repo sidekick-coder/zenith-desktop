@@ -6,6 +6,7 @@ import type { SettingsSchema } from "core/schemas/settings.ts";
 const DEFAULT_SETTINGS: SettingsSchema = {
     showMenuBar: true,
     darkMode: false,
+    browser_bin: "",
 };
 
 export default class SettingsService {
@@ -14,11 +15,16 @@ export default class SettingsService {
 
     constructor() {
         fs.mkdirSync(path.dirname(this.filename), { recursive: true });
+
         this.settings = this.load();
     }
 
-    public async get(): Promise<SettingsSchema> {
+    public async getAll(): Promise<SettingsSchema> {
         return { ...this.settings };
+    }
+
+    public async get<T = any>(key: string, defaultValue?: T): Promise<T> {
+        return (this.settings as any)[key] as any ?? defaultValue;
     }
 
     public async set(payload: Partial<SettingsSchema>): Promise<SettingsSchema> {
@@ -28,7 +34,7 @@ export default class SettingsService {
 
         this.applyMenuBarVisibility();
 
-        return this.get();
+        return this.settings;
     }
 
     public applyToWindow(window: BrowserWindow): void {

@@ -5,14 +5,50 @@ import type { DesktopEntrySchema } from "core/schemas/desktopEntry.ts";
 import BaseDesktopEntryService, { type MakePayload } from "core/services/DesktopEntryService.ts";
 import DesktopEntryRepository from "../repositories/DesktopEntryRepository.ts";
 import profiles from "../facades/profiles.ts";
+import settings from "../facades/settings.ts";
+import { ProfileSchema } from "core/schemas/profile.js";
 
 export default class DesktopEntryService extends BaseDesktopEntryService {
     public repository = new DesktopEntryRepository();
 
-    public async make(payload: MakePayload = {}): Promise<DesktopEntrySchema> {
-        if (payload.controlPanel) {
-            const id = crypto.randomUUID();
+    public async makeProfile(profile: ProfileSchema): Promise<DesktopEntrySchema> {
+        const id = profile.id || crypto.randomUUID();
 
+        let executable = app.getPath("exe");
+        let args = `open --profile ${this.quote(profile.id)}`;
+
+        if (profile.open_strategy === "browser") {
+            const browser = await settings.get('browser_bin', null);
+
+            console.log(`Using browser binary: ${browser}`);
+
+            executable = browser || executable;
+            args = `--app=${this.quote(profile.env.ZENITH_APP_URL)}`;
+        }
+
+        return {
+            id,
+            profile_id: profile.id,
+            icon_path: profile.icon_path || null,
+            filename: `${id}.desktop`,
+            executable: executable,
+            args: args,
+            name: profile.name,
+            comment: profile.description || `Open ${profile.name || profile.id}`,
+            categories: "Development;",
+        };
+    }
+
+    public async make(payload: MakePayload = {}): Promise<DesktopEntrySchema> {
+        const id = crypto.randomUUID();
+
+        if (payload.profile_id) {
+            const profile = await profiles.findByIdOrFail(payload.profile_id);
+
+            return this.makeProfile(profile);
+        }
+
+        if (payload.controlPanel) {
             return {
                 id,
                 profile_id: "",
@@ -23,23 +59,18 @@ export default class DesktopEntryService extends BaseDesktopEntryService {
                 name: "Zenith control panel",
                 comment: "Open the Zenith control panel",
                 categories: "Development;",
-            };
+            }
         }
-
-        const profile = payload.profile_id
-            ? await profiles.findByIdOrFail(payload.profile_id)
-            : null;
-        const id = profile?.id || crypto.randomUUID();
 
         return {
             id,
-            profile_id: profile?.id || "",
-            icon_path: profile?.icon_path || null,
+            profile_id: "",
+            icon_path: null,
             filename: `${id}.desktop`,
-            executable: app.getPath("exe"),
-            args: profile ? `open --profile ${this.quote(profile.id)}` : "",
-            name: profile?.name || "",
-            comment: profile?.description || (profile ? `Open ${profile.name || profile.id}` : ""),
+            executable: '',
+            args: '',
+            name: '' ,
+            comment: '',
             categories: "Development;",
         };
     }

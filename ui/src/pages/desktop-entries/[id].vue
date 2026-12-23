@@ -100,6 +100,7 @@ async function refreshFromProfile() {
   const [updateError, response] = await $try(() => window.platform.desktopEntries.updateById(entry.value!.id, {
     name: defaults.name,
     comment: defaults.comment,
+    executable: defaults.executable,
     args: defaults.args,
     icon_path: defaults.icon_path,
   }))

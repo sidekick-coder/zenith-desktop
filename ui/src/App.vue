@@ -29,7 +29,7 @@ import {
 const route = useRoute()
 
 onMounted(async () => {
-  const settings = await window.platform.settings.get()
+  const settings = await window.platform.settings.getAll()
   document.documentElement.classList.toggle('dark', settings.darkMode)
 })
 
