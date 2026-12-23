@@ -32,6 +32,53 @@ export default class ServerService {
         console.log(`[${this.profile.name}] exited with code ${code} and signal ${signal}`);
     }
 
+    public async command(args: string[]) {
+        return new Promise<void>(async (resolve, reject) => {
+            if (!this.profile.node_path || !this.profile.zenith_path) {
+                return reject("Node.js path or Zenith path is not defined in the profile.");
+            }
+
+            const env: Record<string, string | undefined> = {}
+
+            Object.entries(process.env).forEach(([key, value]) => {
+                env[key] = value;
+            })
+
+            Object.entries(this.profile.env).forEach(([key, value]) => {
+                env[key] = value;
+            })
+
+            env["PATH"] = `${this.profile.node_path}${path.delimiter}${env["PATH"]}`;
+            env["ZENITH_PATH"] = this.profile.zenith_path;
+            env["ZENITH_DATA_PATH"] = this.profile.data_directory;
+
+            const finalArgs = [
+                path.join(this.profile.zenith_path, "bin", "cli.js"),
+                ...args,
+            ]
+
+            const node = cp.spawn("node", finalArgs, {
+                stdio: 'inherit',
+                env: env,
+            })
+
+            // node.stdout.on("data", this.onStdout.bind(this));
+            // node.stderr.on("data", this.onStderr.bind(this));
+
+            if (!this.profile.node_path || !this.profile.zenith_path) {
+                throw new Error("Node.js path or Zenith path is not defined in the profile.");
+            }
+
+            node.once("exit", (code, signal) => {
+                if (code === 0) {
+                    return resolve();
+                }
+
+                reject(new Error(`Command exited with code ${code} and signal ${signal}`));
+            });
+        })
+    }
+
     public async start() {
         return new Promise<void>(async (resolve, reject) => {
             if (!this.profile.node_path || !this.profile.zenith_path) {
@@ -106,7 +153,7 @@ export default class ServerService {
         const url = this.profile.env["ZENITH_APP_URL"]
 
         for (let i = 0; i < maxRetries; i++) {
-            const [,response] = await $try(() => fetch(url))
+            const [, response] = await $try(() => fetch(url))
 
             if (response?.ok) {
                 return true

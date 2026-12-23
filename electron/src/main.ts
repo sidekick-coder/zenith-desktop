@@ -13,6 +13,7 @@ const program = defineCommand({
     subCommands: {
         open: () => import('./main/commands/open.ts').then(m => m.default),
         main: () => import('./main/commands/main.ts').then(m => m.default),
+        exec: () => import('./main/commands/exec.ts').then(m => m.default),
     },
 })
 

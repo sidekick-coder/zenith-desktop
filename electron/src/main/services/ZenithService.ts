@@ -53,6 +53,14 @@ export default class ZenithService extends BaseService {
         createProfileWindow(profile);
     }
 
+    public async command(profileId: string, args: string[]) {
+        const profile = await profiles.findByIdOrFail(profileId);
+
+        const p = new ServerService(profile);
+
+        return p.command(args);
+    }
+
     public async kill(profileId: string) {
         const server = await servers.findOne({
             profile_id: profileId,
