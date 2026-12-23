@@ -34,6 +34,7 @@ contextBridge.exposeInMainWorld("platform", {
     },
     nodeReleases: {
         list: () => ipcRenderer.invoke("nodeReleases:list"),
+        download: (version: string) => ipcRenderer.invoke("nodeReleases:download", version),
     },
     releases: {
         list: () => ipcRenderer.invoke("releases:list"),

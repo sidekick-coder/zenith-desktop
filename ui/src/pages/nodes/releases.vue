@@ -12,6 +12,7 @@ import { toast } from 'vue-sonner'
 
 const releases = ref<NodeReleaseSchema[]>([])
 const loading = ref(false)
+const activeVersion = ref<string | null>(null)
 const search = ref('')
 const ltsOnly = ref(true)
 const page = ref(1)
@@ -67,7 +68,18 @@ function nextPage() {
   page.value = Math.min(pageCount.value, page.value + 1)
 }
 
-function download() {}
+async function download(version: string) {
+  activeVersion.value = version
+
+  const [error] = await $try(() => window.platform.nodeReleases.download(version))
+
+  activeVersion.value = null
+
+  if (error) {
+    console.error(error)
+    toast.error(error instanceof Error ? error.message : `Failed to download Node.js ${version}.`)
+  }
+}
 
 onMounted(loadReleases)
 </script>
@@ -103,18 +115,16 @@ onMounted(loadReleases)
           class="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
         />
         <Input
-          :model-value="search"
+          v-model="search"
           class="pl-9"
           placeholder="Search Node.js versions..."
-          @update:model-value="updateSearch"
         />
       </div>
       <div class="flex items-center justify-between rounded-xl border px-4 py-3">
         <span class="text-sm font-medium">LTS releases only</span>
         <Switch
-          v-model:checked="ltsOnly"
+          v-model="ltsOnly"
           aria-label="Show LTS releases only"
-          @update:checked="updateLtsOnly"
         />
       </div>
 
@@ -145,7 +155,8 @@ onMounted(loadReleases)
         <zd-btn
           variant="outline"
           :aria-label="`Download ${release.version}`"
-          @click="download"
+          :loading="activeVersion === release.version"
+          @click="download(release.version)"
         >
           <Download :size="16" />
           <span class="hidden sm:inline">Download</span>
