@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { HardDrive, Trash2 } from '@lucide/vue'
+import { RouterLink } from 'vue-router'
 import type { NodeSchema } from 'core/schemas/node.ts'
 import { $try } from 'core/utils/try.ts'
 import PageHeader from '@/components/PageHeader.vue'
@@ -54,6 +55,14 @@ onMounted(loadNodes)
         <PageTitle>Node.js versions</PageTitle>
         <PageSubtitle>Download the Node.js runtimes used by your profiles.</PageSubtitle>
       </div>
+      <zd-btn
+        variant="outline"
+        as-child
+      >
+        <RouterLink to="/nodes/releases">
+          Browse releases
+        </RouterLink>
+      </zd-btn>
     </PageHeader>
 
     <div

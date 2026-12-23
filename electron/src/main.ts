@@ -29,6 +29,7 @@ app.whenReady().then(async () => {
     await import('./main/ipc/profiles');
     await import('./main/ipc/desktopEntries');
     await import('./main/ipc/nodes');
+    await import('./main/ipc/nodeReleases');
     await import('./main/ipc/releases');
     await import('./main/ipc/settings');
     await import('./main/ipc/servers');

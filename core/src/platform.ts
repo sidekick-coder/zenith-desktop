@@ -1,5 +1,6 @@
 import ProfileRepository from './repositories/ProfileRepository.ts'
 import NodeRepository from './repositories/NodeRepository.ts'
+import NodeReleaseRepository from './repositories/NodeReleaseRepository.ts'
 import ReleaseRepository from './repositories/ReleaseRepository.ts'
 import DesktopEntryService from './services/DesktopEntryService.ts'
 import type { MakePayload } from './services/DesktopEntryService.ts'
@@ -27,6 +28,7 @@ export default interface Platform {
     desktopEntries: DesktopEntryPlatform
     profiles: ProfilePlatform
     nodes: NodeRepository
+    nodeReleases: NodeReleaseRepository
     releases: ReleaseRepository
     settings: {
         get(): Promise<SettingsSchema>
