@@ -111,11 +111,19 @@ export default class NodeReleaseRepository extends BaseNodeReleaseRepository {
             if (windows) {
                 await extractZip(archivePath, { dir: stagingPath });
                 await fs.rm(folder, { force: true, recursive: true });
-                await fs.cp(path.join(stagingPath, name), folder, { dereference: true, recursive: true });
+                await fs.cp(path.join(stagingPath, name), folder, {
+                    dereference: false,
+                    recursive: true,
+                    verbatimSymlinks: true,
+                });
             } else {
                 await tar.x({ cwd: stagingPath, file: archivePath, strip: 1 });
                 await fs.rm(folder, { force: true, recursive: true });
-                await fs.cp(stagingPath, folder, { dereference: true, recursive: true });
+                await fs.cp(stagingPath, folder, {
+                    dereference: false,
+                    recursive: true,
+                    verbatimSymlinks: true,
+                });
             }
         } finally {
             await fs.rm(temporaryDirectory, { force: true, recursive: true });
