@@ -2,6 +2,7 @@ import ServerService from "./ServerService.ts";
 import BaseService from "core/services/ZenithService.ts";
 import profiles from "../facades/profiles.ts";
 import { closeProfileWindows, createProfileWindow } from "../windows/profile.ts";
+import { closeProfileLoadingWindow, createProfileLoadingWindow } from "../windows/profileLoading.ts";
 import { ServerSchema } from "core/schemas/server.ts";
 import { $try } from "core/utils/try.js";
 import servers from "../facades/servers.ts";
@@ -57,8 +58,9 @@ export default class ZenithService extends BaseService {
 
     public async launch(profileId: string, options: { openStrategy?: "window" | "browser" | "browser-app" } = {}) {
         const profile = await profiles.findByIdOrFail(profileId);
+        const loadingWindow = await createProfileLoadingWindow(profile);
 
-        await this.startServer(profileId);
+        await this.startServer(profileId).finally(() => closeProfileLoadingWindow(loadingWindow));
 
         if (options.openStrategy === "browser") {
             await shell.openExternal(profile.env.ZENITH_APP_URL);
