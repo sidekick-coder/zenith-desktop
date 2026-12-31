@@ -1,6 +1,7 @@
 import { BrowserWindow } from 'electron';
 import type { ProfileSchema } from 'core/schemas/profile.js';
 import settings from '../facades/settings.ts';
+import path from 'node:path';
 
 export async function createProfileLoadingWindow(profile: ProfileSchema) {
     const darkMode = await settings.get('darkMode', false);
@@ -31,6 +32,9 @@ export async function createProfileLoadingWindow(profile: ProfileSchema) {
         maximizable: false,
         fullscreenable: false,
         backgroundColor: colors.background,
+        webPreferences: {
+            preload: path.join(__dirname, 'preload.cjs'),
+        },
     });
 
     window.setMenuBarVisibility(false);
@@ -80,6 +84,22 @@ export async function createProfileLoadingWindow(profile: ProfileSchema) {
                     }
                     h1 { font-size: 14px; font-weight: 600; letter-spacing: -0.01em; margin: 0; }
                     p { color: ${colors.muted}; font-size: 12px; line-height: 1.5; margin: 16px 0 0; }
+                    pre {
+                        background: ${colors.background};
+                        border: 1px solid ${colors.border};
+                        border-radius: 6px;
+                        box-sizing: border-box;
+                        color: ${colors.muted};
+                        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+                        font-size: 10px;
+                        margin: 16px 0 0;
+                        max-height: 100px;
+                        overflow: auto;
+                        padding: 8px;
+                        text-align: left;
+                        white-space: pre-wrap;
+                        width: 100%;
+                    }
                     @keyframes spin { to { transform: rotate(360deg); } }
                 </style>
             </head>
@@ -89,13 +109,26 @@ export async function createProfileLoadingWindow(profile: ProfileSchema) {
                         <div class="spinner"></div>
                         <h1>Starting ${title}</h1>
                     </div>
-                    <p>Waiting for the profile server to be ready...</p>
+                    <p id="status">Waiting for the profile server to be ready...</p>
+                    <pre id="logs"></pre>
                 </div>
             </body>
+            <script>
+                window.platform.emitter.on('server:log', (event) => {
+                    if (event.profileId !== ${JSON.stringify(profile.id)}) {
+                        return;
+                    }
+
+                    document.getElementById('status').textContent = event.message;
+                    const logs = document.getElementById('logs');
+                    logs.textContent += (logs.textContent ? '\\n' : '') + event.message;
+                    logs.scrollTop = logs.scrollHeight;
+                });
+            </script>
         </html>
     `;
 
-    void window.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
+    await window.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
 
     return window;
 }

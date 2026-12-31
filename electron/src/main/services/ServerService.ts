@@ -2,6 +2,7 @@ import { ProfileSchema } from "core/schemas/profile.ts";
 import cp from "node:child_process";
 import path from "node:path";
 import { $try } from "core/utils/try.ts";
+import emitter from "../facades/emitter.ts";
 
 export default class ServerService {
     public profile: ProfileSchema;
@@ -17,6 +18,7 @@ export default class ServerService {
         const log = data.toString();
 
         this.logs.push(log);
+        this.emitLog(log);
 
         console.log(`[${this.profile.name}] ${log}`);
     }
@@ -28,6 +30,7 @@ export default class ServerService {
     public onExit(code: number | null, signal: NodeJS.Signals | null) {
         this.status = "stopped";
         this.process = null;
+        this.emitLog(`Server exited with code ${code} and signal ${signal}.`);
 
         console.log(`[${this.profile.name}] exited with code ${code} and signal ${signal}`);
     }
@@ -86,6 +89,7 @@ export default class ServerService {
             }
 
             this.status = "starting";
+            this.emitLog("Starting server.");
 
             const env: Record<string, string | undefined> = {}
             const args = [
@@ -117,20 +121,24 @@ export default class ServerService {
                 this.status = "stopped";
 
                 this.process = null;
+                this.emitLog(`Server failed to start: ${err.message}`);
 
                 reject(err);
             });
 
+            this.emitLog("Waiting for the server to be ready.");
             const [error] = await $try(() => this.isOnline())
 
             if (error) {
                 this.status = "stopped";
                 this.process = null;
+                this.emitLog(`Server did not become ready: ${error instanceof Error ? error.message : String(error)}`);
 
                 return reject(error);
             }
 
             this.status = "running";
+            this.emitLog("Server is ready.");
 
             resolve();
         })
@@ -163,6 +171,13 @@ export default class ServerService {
         }
 
         throw new Error('Server did not start in time')
+    }
+
+    private emitLog(message: string): void {
+        emitter.emit("server:log", {
+            profileId: this.profile.id,
+            message,
+        });
     }
 }
 
