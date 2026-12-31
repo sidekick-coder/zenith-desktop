@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { RefreshCw, FileText } from '@lucide/vue'
+import { RefreshCw, FileText, Search } from '@lucide/vue'
 import type { ProfileSchema } from 'core/schemas/profile.ts'
 import type { ServerLogSchema } from 'core/schemas/serverLog.ts'
 import { $try } from 'core/utils/try.ts'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   Select,
@@ -22,6 +23,7 @@ const loading = ref(false)
 const selectedFilename = ref('')
 const content = ref('')
 const contentLoading = ref(false)
+const search = ref('')
 const expandedIndex = ref<number | null>(null)
 const entries = computed(() => content.value
   .split(/\r?\n/)
@@ -37,6 +39,13 @@ const entries = computed(() => content.value
       return { line, level: 'info', message: line, details: line }
     }
   }))
+const visibleEntries = computed(() => {
+  const query = search.value.trim().toLowerCase()
+
+  return entries.value
+    .map((entry, index) => ({ entry, index }))
+    .filter(({ entry }) => !query || `${entry.level} ${entry.message} ${entry.details}`.toLowerCase().includes(query))
+})
 
 async function loadLogs() {
   loading.value = true
@@ -110,6 +119,15 @@ watch(selectedFilename, loadContent)
           </CardDescription>
         </div>
         <div class="flex items-center gap-2">
+          <div class="relative">
+            <Search class="absolute top-2.5 left-3 size-4 text-muted-foreground" />
+            <Input
+              v-model="search"
+              class="w-64 pl-9"
+              placeholder="Search log messages..."
+              aria-label="Search log messages"
+            />
+          </div>
           <Select v-model="selectedFilename">
             <SelectTrigger>
               <SelectValue placeholder="Select a log file">
@@ -154,7 +172,7 @@ watch(selectedFilename, loadContent)
           class="space-y-2"
         >
           <div
-            v-for="(entry, index) in entries"
+            v-for="{ entry, index } in visibleEntries"
             :key="`${index}-${entry.line}`"
             class="overflow-hidden text-xs"
             :class="levelClass(entry.level)"
@@ -185,6 +203,12 @@ watch(selectedFilename, loadContent)
               v-text="entry.details"
             />
           </div>
+          <p
+            v-if="visibleEntries.length === 0"
+            class="rounded-lg border border-dashed py-8 text-center text-sm text-muted-foreground"
+          >
+            No log entries match your search.
+          </p>
         </div>
         <div
           v-else
