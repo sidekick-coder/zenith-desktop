@@ -48,8 +48,11 @@ async function loadLogs() {
     return
   }
 
+  const app = response.find(log => log.filename === 'app.log')
+
   logs.value = response
-  selectedFilename.value = response[0]?.filename ?? ''
+
+  selectedFilename.value = app?.filename ?? response[0]?.filename ?? ''
 }
 
 async function loadContent(filename: string) {
@@ -124,7 +127,9 @@ watch(selectedFilename, loadContent)
       >
         <Select v-model="selectedFilename">
           <SelectTrigger>
-            <SelectValue placeholder="Select a log file" />
+            <SelectValue placeholder="Select a log file">
+              {{ selectedFilename }}
+            </SelectValue>
           </SelectTrigger>
           <SelectContent>
             <SelectItem
