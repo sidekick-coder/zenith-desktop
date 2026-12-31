@@ -1,6 +1,9 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { onMounted, ref, watch } from 'vue'
+import * as v from 'valibot'
+import { toTypedSchema } from '@vee-validate/valibot'
+import { useForm } from 'vee-validate'
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import {
@@ -14,14 +17,30 @@ import type { ReleaseSchema } from 'core/schemas/release.ts'
 import { $try } from 'core/utils/try.ts'
 import { toast } from 'vue-sonner'
 import { ChevronDown } from '@lucide/vue'
-import { useFormContext } from 'vee-validate'
+import { Check } from '@lucide/vue'
+import type { ProfileSchema } from 'core/schemas/profile.ts'
+
+const props = defineProps<{ profile: ProfileSchema }>()
+const emit = defineEmits<{ updated: [profile: ProfileSchema] }>()
 
 type DownloadedNode = NodeSchema & { path: string }
 type DownloadedRelease = ReleaseSchema & { path: string }
 
 const nodes = ref<DownloadedNode[]>([])
 const releases = ref<DownloadedRelease[]>([])
-const { setFieldValue } = useFormContext()
+const runtimeSchema = v.object({
+  node_path: v.optional(v.string()),
+  zenith_path: v.optional(v.string()),
+})
+const { handleSubmit, setFieldValue, setValues } = useForm({
+  validationSchema: toTypedSchema(runtimeSchema),
+})
+const saving = ref(false)
+
+watch(() => props.profile, (value) => setValues({
+  node_path: value.node_path,
+  zenith_path: value.zenith_path,
+}), { immediate: true })
 
 async function loadNodes() {
   const [error, response] = await $try(() => window.platform.nodes.list())
@@ -56,14 +75,29 @@ async function loadReleases() {
 }
 
 onMounted(() => Promise.all([loadNodes(), loadReleases()]))
+
+const onSubmit = handleSubmit(async (values) => {
+  saving.value = true
+  const [error, response] = await $try(() => window.platform.profiles.updateById(props.profile.id, values))
+  saving.value = false
+
+  if (error) {
+    toast.error(error instanceof Error ? error.message : 'Failed to save runtime settings.')
+    return
+  }
+
+  emit('updated', response)
+  toast.success('Runtime settings saved.')
+})
 </script>
 
 <template>
-  <Card>
+  <form @submit="onSubmit">
+    <Card>
     <CardHeader>
       <CardTitle>Runtime</CardTitle>
     </CardHeader>
-    <CardContent class="space-y-5">
+      <CardContent class="space-y-5">
       <FormField
         v-slot="{ componentField }"
         name="node_path"
@@ -144,6 +178,12 @@ onMounted(() => Promise.all([loadNodes(), loadReleases()]))
           <FormMessage />
         </FormItem>
       </FormField>
-    </CardContent>
-  </Card>
+      </CardContent>
+      <CardFooter class="justify-end">
+        <zd-btn type="submit" :loading="saving">
+          <Check :size="16" /> Save
+        </zd-btn>
+      </CardFooter>
+    </Card>
+  </form>
 </template>

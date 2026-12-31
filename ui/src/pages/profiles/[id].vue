@@ -1,10 +1,8 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { toTypedSchema } from '@vee-validate/valibot'
-import { useForm } from 'vee-validate'
-import { Check, Play, Trash2, MoreHorizontal, Server, AppWindow, Globe } from '@lucide/vue'
+import { Play, Trash2, MoreHorizontal, Server, AppWindow, Globe } from '@lucide/vue'
 import { useRoute } from 'vue-router'
-import { profileSchema, type ProfileSchema } from 'core/schemas/profile.ts'
+import type { ProfileSchema } from 'core/schemas/profile.ts'
 import ProfileFormApplication from '@/components/ProfileFormApplication.vue'
 import ProfileFormEnviroment from '@/components/ProfileFormEnviroment.vue'
 import ProfileFormRuntime from '@/components/ProfileFormRuntime.vue'
@@ -13,6 +11,13 @@ import PageSubtitle from '@/components/PageSubtitle.vue'
 import PageTitle from '@/components/PageTitle.vue'
 import { toast } from 'vue-sonner'
 import { $try } from 'core/utils/try.ts'
+import { useLocalStorage } from '@vueuse/core'
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from '@/components/ui/tabs'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -25,25 +30,13 @@ const platform = window.platform
 
 const profile = ref<ProfileSchema>()
 const loading = ref(false)
-const saving = ref(false)
 const launching = ref(false)
-
-const schema = profileSchema.create()
-
-const profileId = route.params.id as string
-
-const { handleSubmit, setValues, values } = useForm({
-  validationSchema: toTypedSchema(schema),
-})
+const activeTab = useLocalStorage(`profile-tab-${route.params.id}`, 'application')
 
 async function load() {
   loading.value = true
 
   const response = await window.platform.profiles.findByIdOrFail(route.params.id as string)
-
-  const json = JSON.parse(JSON.stringify(response)) as ProfileSchema
-
-  setValues(json)
 
   profile.value = response
 
@@ -89,36 +82,13 @@ async function startServer() {
   toast.success('Server started successfully!')
 }
 
-async function onSuccess() {
-  saving.value = true
-
-  const json = JSON.parse(JSON.stringify(values)) as ProfileSchema
-
-  const [error] = await $try(() => window.platform.profiles.updateById(profileId, json))
-
-  if (error) {
-    toast.error(error instanceof Error ? error.message : 'Failed to save profile.')
-    saving.value = false
-    return
-  }
-
-  toast.success('Saved successfully!')
-
-  await new Promise((resolve) => setTimeout(resolve, 800)) // simulate save delay
-
-  saving.value = false
-}
-
-const onSubmit = handleSubmit(onSuccess)
-
 onMounted(load)
 </script>
 
 <template>
-  <form
+  <div
     v-if="profile && !loading"
     class="w-full px-8 py-4"
-    @submit="onSubmit"
   >
     <PageHeader>
       <div>
@@ -136,12 +106,6 @@ onMounted(load)
           <Trash2 :size="15" /> Delete profile
         </zd-btn-alert>
 
-        <zd-btn
-          type="submit"
-          :loading="saving"
-        >
-          <Check :size="16" /> Save
-        </zd-btn>
         <zd-btn
           type="button"
           :loading="launching"
@@ -182,12 +146,23 @@ onMounted(load)
       </div>
     </PageHeader>
 
-    <div class="space-y-6">
-      <ProfileFormApplication v-model:profile="profile" />
-      <ProfileFormEnviroment />
-      <ProfileFormRuntime />
-    </div>
-  </form>
+    <Tabs v-model="activeTab" class="space-y-6">
+      <TabsList class="grid w-full grid-cols-3">
+        <TabsTrigger value="application">Application</TabsTrigger>
+        <TabsTrigger value="environment">Environment</TabsTrigger>
+        <TabsTrigger value="runtime">Runtime</TabsTrigger>
+      </TabsList>
+      <TabsContent value="application">
+        <ProfileFormApplication v-model:profile="profile" />
+      </TabsContent>
+      <TabsContent value="environment">
+        <ProfileFormEnviroment :profile="profile" @updated="profile = $event" />
+      </TabsContent>
+      <TabsContent value="runtime">
+        <ProfileFormRuntime :profile="profile" @updated="profile = $event" />
+      </TabsContent>
+    </Tabs>
+  </div>
   <div
     v-else
     class="w-full px-8 py-4"
