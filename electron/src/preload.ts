@@ -8,6 +8,8 @@ import type { ProfileSchema } from "core/schemas/profile.ts";
 import type { SettingsSchema } from "core/schemas/settings.ts";
 import type { MakePayload } from "core/services/DesktopEntryService.ts";
 
+const emitterListeners = new Map<string, Map<(...args: unknown[]) => void, (_event: Electron.IpcRendererEvent, ...args: unknown[]) => void>>();
+
 contextBridge.exposeInMainWorld("platform", {
     profiles: {
         findMany: () => ipcRenderer.invoke("profiles:findMany"),
@@ -55,5 +57,29 @@ contextBridge.exposeInMainWorld("platform", {
         startServer: (id: string) => ipcRenderer.invoke("zenith:startServer", id),
         kill: (id: string) => ipcRenderer.invoke("zenith:kill", id),
         list: () => ipcRenderer.invoke("zenith:list"),
+    },
+    emitter: {
+        on: (event: string, listener: (...args: unknown[]) => void) => {
+            const handler = (_ipcEvent: Electron.IpcRendererEvent, emittedEvent: unknown, ...args: unknown[]) => {
+                if (emittedEvent === event) {
+                    listener(...args);
+                }
+            };
+            const listeners = emitterListeners.get(event) ?? new Map();
+
+            listeners.set(listener, handler);
+            emitterListeners.set(event, listeners);
+            ipcRenderer.on("emitter:event", handler);
+            void ipcRenderer.invoke("emitter:on", event);
+
+            return () => {
+                ipcRenderer.removeListener("emitter:event", handler);
+                listeners.delete(listener);
+
+                if (listeners.size === 0) {
+                    emitterListeners.delete(event);
+                }
+            };
+        },
     }
 });

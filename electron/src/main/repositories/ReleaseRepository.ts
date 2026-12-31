@@ -2,15 +2,15 @@ import fs from "node:fs/promises";
 import fsSync from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
+import { spawn } from "node:child_process";
 import * as tar from "tar";
 import type { ReleaseSchema } from "core/schemas/release.ts";
+import type NodeRepository from "./NodeRepository.ts";
 import BaseReleaseRepository from "core/repositories/ReleaseRepository.ts";
+import emitter from "../facades/emitter.ts";
 
 const API_URL = "https://api.github.com/repos/sidekick-coder/zenith";
 const RELEASE_BRANCH = "release";
-const execFileAsync = promisify(execFile);
 
 type GithubCommit = {
     sha: string;
@@ -24,10 +24,12 @@ type GithubCommit = {
 
 export default class ReleaseRepository extends BaseReleaseRepository {
     public directory: string;
+    private nodes: NodeRepository;
 
-    constructor(directory: string) {
+    constructor(directory: string, nodes: NodeRepository) {
         super();
         this.directory = directory;
+        this.nodes = nodes;
         fsSync.mkdirSync(directory, { recursive: true });
     }
 
@@ -76,8 +78,10 @@ export default class ReleaseRepository extends BaseReleaseRepository {
         const stagingPath = path.join(temporaryDirectory, "extract");
 
         await fs.mkdir(stagingPath);
+        this.log(tagName, "Starting download.");
 
         try {
+            this.log(tagName, "Downloading release archive.");
             const response = await fetch(`${API_URL}/tarball/${encodeURIComponent(tagName)}`, {
                 headers: { Accept: "application/vnd.github+json" },
             });
@@ -87,13 +91,19 @@ export default class ReleaseRepository extends BaseReleaseRepository {
             }
 
             await this.writeResponse(response, archivePath);
+            this.log(tagName, "Extracting release archive.");
             await tar.x({ cwd: stagingPath, file: archivePath, strip: 1 });
 
             const destination = this.releasePath(tagName);
 
             await fs.rm(destination, { force: true, recursive: true });
             await fs.cp(stagingPath, destination, { dereference: true, recursive: true });
+            this.log(tagName, "Installing release dependencies.");
             await this.installDependencies(destination);
+            this.log(tagName, "Release installation complete.");
+        } catch (error) {
+            this.log(tagName, `Download failed: ${this.errorMessage(error)}`);
+            throw error;
         } finally {
             await fs.rm(temporaryDirectory, { force: true, recursive: true });
         }
@@ -183,13 +193,53 @@ export default class ReleaseRepository extends BaseReleaseRepository {
     }
 
     private async installDependencies(directory: string): Promise<void> {
-        const npm = process.platform === "win32" ? "npm.cmd" : "npm";
+        const [node] = await this.nodes.list();
+
+        if (!node) {
+            throw new Error("Unable to install Zenith release dependencies: no installed Node.js version was found");
+        }
 
         try {
-            await execFileAsync(npm, ["install", "--omit=dev"], { cwd: directory });
+            await new Promise<void>((resolve, reject) => {
+                const npm = spawn(node.npm_path, ["install", "--omit=dev"], {
+                    cwd: directory,
+                    stdio: ["ignore", "pipe", "pipe"],
+                });
+                let buffer = "";
+
+                const logData = (data: Buffer) => {
+                    buffer += data.toString();
+                    const lines = buffer.split(/\r?\n/);
+
+                    buffer = lines.pop() ?? "";
+
+                    for (const line of lines.map(line => line.trim()).filter(Boolean)) {
+                        this.log(path.basename(directory), line);
+                    }
+                };
+
+                npm.stdout.on("data", logData);
+                npm.stderr.on("data", logData);
+                npm.once("error", reject);
+                npm.once("close", code => {
+                    if (buffer.trim()) {
+                        this.log(path.basename(directory), buffer.trim());
+                    }
+
+                    if (code === 0) {
+                        resolve();
+                    } else {
+                        reject(new Error(`npm install exited with code ${code}`));
+                    }
+                });
+            });
         } catch (error) {
             throw new Error(`Unable to install Zenith release dependencies: ${this.errorMessage(error)}`);
         }
+    }
+
+    private log(tagName: string, message: string): void {
+        emitter.emit("releases:download", { tagName, message });
     }
 
     private isFileNotFoundError(error: unknown): error is NodeJS.ErrnoException {

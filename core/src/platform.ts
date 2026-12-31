@@ -6,6 +6,7 @@ import DesktopEntryService from './services/DesktopEntryService.ts'
 import type { MakePayload } from './services/DesktopEntryService.ts'
 import ServerRepository from './repositories/ServerRepository.ts'
 import ZenithService from './services/ZenithService.ts'
+import EmitterService from './services/EmitterService.ts'
 import type { DesktopEntrySchema } from './schemas/desktopEntry.ts'
 import type { ProfileSchema } from './schemas/profile.ts'
 import type { SettingsSchema } from './schemas/settings.ts'
@@ -30,6 +31,7 @@ export default interface Platform {
     nodes: NodeRepository
     nodeReleases: NodeReleaseRepository
     releases: ReleaseRepository
+    emitter: Pick<EmitterService, "on">
     settings: {
         get(): Promise<SettingsSchema>
         set(payload: Partial<SettingsSchema>): Promise<SettingsSchema>

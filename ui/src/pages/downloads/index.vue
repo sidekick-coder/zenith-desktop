@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref } from 'vue'
 import { Download, Package, Trash2, RefreshCw } from '@lucide/vue'
 import type { ReleaseSchema } from 'core/schemas/release.ts'
 import { $try } from 'core/utils/try.ts'
@@ -7,10 +7,23 @@ import PageHeader from '@/components/PageHeader.vue'
 import PageSubtitle from '@/components/PageSubtitle.vue'
 import PageTitle from '@/components/PageTitle.vue'
 import { toast } from 'vue-sonner'
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 
 const releases = ref<ReleaseSchema[]>([])
 const loading = ref(false)
 const activeTag = ref<string | null>(null)
+const downloadTag = ref<string | null>(null)
+const downloadDialogOpen = ref(false)
+const downloadLogs = ref<string[]>([])
+let unsubscribeDownloadLogs: (() => void) | undefined
 
 async function loadReleases() {
   loading.value = true
@@ -34,6 +47,9 @@ async function loadReleases() {
 
 async function download(tagName: string) {
   activeTag.value = tagName
+  downloadTag.value = tagName
+  downloadLogs.value = []
+  downloadDialogOpen.value = true
 
   const [error] = await $try(() => window.platform.releases.download(tagName))
 
@@ -46,6 +62,18 @@ async function download(tagName: string) {
   }
 
   await loadReleases()
+}
+
+function onDownloadLog(payload: unknown) {
+  if (!payload || typeof payload !== 'object' || !('tagName' in payload) || !('message' in payload)) {
+    return
+  }
+
+  const log = payload as { tagName: string, message: string }
+
+  if (log.tagName === downloadTag.value) {
+    downloadLogs.value.push(log.message)
+  }
 }
 
 async function remove(tagName: string) {
@@ -68,7 +96,14 @@ function publishedAt(release: ReleaseSchema) {
   return release.publishedAt ? new Date(release.publishedAt).toLocaleDateString() : 'Local release'
 }
 
-onMounted(loadReleases)
+onMounted(async () => {
+  unsubscribeDownloadLogs = window.platform.emitter.on('releases:download', onDownloadLog)
+  await loadReleases()
+})
+
+onUnmounted(() => {
+  unsubscribeDownloadLogs?.()
+})
 </script>
 
 <template>
@@ -156,5 +191,37 @@ onMounted(loadReleases)
         </zd-btn-alert>
       </div>
     </div>
+
+    <Dialog v-model:open="downloadDialogOpen">
+      <DialogContent class="sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Downloading Zenith</DialogTitle>
+          <DialogDescription>
+            {{ downloadTag }}
+          </DialogDescription>
+        </DialogHeader>
+
+        <div class="max-h-80 overflow-y-auto rounded-lg bg-muted p-4 font-mono text-xs">
+          <p
+            v-for="(log, index) in downloadLogs"
+            :key="`${index}-${log}`"
+            class="whitespace-pre-wrap"
+          >
+            {{ log }}
+          </p>
+          <p v-if="downloadLogs.length === 0" class="text-muted-foreground">
+            Waiting for download feedback...
+          </p>
+        </div>
+
+        <DialogFooter>
+          <DialogClose as-child>
+            <Button variant="outline" :disabled="activeTag !== null">
+              Close
+            </Button>
+          </DialogClose>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   </div>
 </template>
