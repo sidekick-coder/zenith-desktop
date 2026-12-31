@@ -10,6 +10,7 @@ import type EmitterService from './services/EmitterService.ts'
 import type { DesktopEntrySchema } from './schemas/desktopEntry.ts'
 import type { ProfileSchema } from './schemas/profile.ts'
 import type { SettingsSchema } from './schemas/settings.ts'
+import type { ServerLogSchema } from './schemas/serverLog.ts'
 
 type DesktopEntryPlatform = DesktopEntryService & {
     make(payload?: MakePayload): Promise<DesktopEntrySchema>
@@ -37,5 +38,9 @@ export default interface Platform {
         set(payload: Partial<SettingsSchema>): Promise<SettingsSchema>
     }
     servers: ServerRepository
+    serverLogs: {
+        list(profileId: string): Promise<ServerLogSchema[]>
+        read(profileId: string, filename: string): Promise<string>
+    }
     zenith: ZenithService
 }

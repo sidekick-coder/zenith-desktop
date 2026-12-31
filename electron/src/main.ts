@@ -36,6 +36,7 @@ app.whenReady().then(async () => {
     await import('./main/ipc/servers');
     await import('./main/ipc/zenith');
     await import('./main/ipc/emitter');
+    await import('./main/ipc/serverLogs');
 
     // media protocol 
     protocol.handle('media', (request) => {

@@ -3,21 +3,22 @@ import cp from "node:child_process";
 import path from "node:path";
 import { $try } from "core/utils/try.ts";
 import emitter from "../facades/emitter.ts";
+import ServerLogService from "./ServerLogService.ts";
 
 export default class ServerService {
     public profile: ProfileSchema;
     public process: cp.ChildProcessWithoutNullStreams | null = null;
     public status: "stopped" | "starting" | "running" | "stopping" = "stopped";
-    public logs: string[] = [];
+    public logs: ServerLogService;
 
     constructor(profile: ProfileSchema) {
         this.profile = profile;
+        this.logs = new ServerLogService(profile);
     }
 
     public onStdout(data: string) {
         const log = data.toString();
 
-        this.logs.push(log);
         this.emitLog(log);
 
         console.log(`[${this.profile.name}] ${log}`);

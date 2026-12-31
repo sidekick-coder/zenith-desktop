@@ -6,6 +6,7 @@ import type { ProfileSchema } from 'core/schemas/profile.ts'
 import ProfileFormApplication from '@/components/ProfileFormApplication.vue'
 import ProfileFormEnviroment from '@/components/ProfileFormEnviroment.vue'
 import ProfileFormRuntime from '@/components/ProfileFormRuntime.vue'
+import ProfileLogs from '@/components/ProfileLogs.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import PageSubtitle from '@/components/PageSubtitle.vue'
 import PageTitle from '@/components/PageTitle.vue'
@@ -147,10 +148,11 @@ onMounted(load)
     </PageHeader>
 
     <Tabs v-model="activeTab" class="space-y-6">
-      <TabsList class="grid w-full grid-cols-3">
+      <TabsList class="grid w-full grid-cols-4">
         <TabsTrigger value="application">Application</TabsTrigger>
         <TabsTrigger value="environment">Environment</TabsTrigger>
         <TabsTrigger value="runtime">Runtime</TabsTrigger>
+        <TabsTrigger value="logs">Logs</TabsTrigger>
       </TabsList>
       <TabsContent value="application">
         <ProfileFormApplication v-model:profile="profile" />
@@ -160,6 +162,9 @@ onMounted(load)
       </TabsContent>
       <TabsContent value="runtime">
         <ProfileFormRuntime :profile="profile" @updated="profile = $event" />
+      </TabsContent>
+      <TabsContent value="logs">
+        <ProfileLogs :profile="profile" />
       </TabsContent>
     </Tabs>
   </div>

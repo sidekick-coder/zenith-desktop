@@ -6,6 +6,7 @@ import { contextBridge, ipcRenderer } from "electron";
 import type { DesktopEntrySchema } from "core/schemas/desktopEntry.ts";
 import type { ProfileSchema } from "core/schemas/profile.ts";
 import type { SettingsSchema } from "core/schemas/settings.ts";
+import type { ServerLogSchema } from "core/schemas/serverLog.ts";
 import type { MakePayload } from "core/services/DesktopEntryService.ts";
 
 const emitterListeners = new Map<string, Map<(...args: unknown[]) => void, (_event: Electron.IpcRendererEvent, ...args: unknown[]) => void>>();
@@ -51,6 +52,10 @@ contextBridge.exposeInMainWorld("platform", {
     },
     servers: {
         findMany: (filter?: { id?: string; profile_id?: string }) => ipcRenderer.invoke("servers:findMany", filter),
+    },
+    serverLogs: {
+        list: (profileId: string): Promise<ServerLogSchema[]> => ipcRenderer.invoke("serverLogs:list", profileId),
+        read: (profileId: string, filename: string): Promise<string> => ipcRenderer.invoke("serverLogs:read", profileId, filename),
     },
     zenith: {
         launch: (id: string, options?: { openStrategy?: "window" | "browser" | "browser-app" }) => ipcRenderer.invoke("zenith:launch", id, options),
