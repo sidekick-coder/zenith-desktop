@@ -203,6 +203,10 @@ export default class ReleaseRepository extends BaseReleaseRepository {
             await new Promise<void>((resolve, reject) => {
                 const npm = spawn(node.npm_path, ["install", "--omit=dev"], {
                     cwd: directory,
+                    env: {
+                        ...process.env,
+                        PATH: `${node.bin_path}${path.delimiter}${process.env.PATH ?? ""}`,
+                    },
                     stdio: ["ignore", "pipe", "pipe"],
                 });
                 let buffer = "";
